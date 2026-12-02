@@ -143,6 +143,10 @@ use qsat_mod, only: qsat, qsat_mix
 
 use gen_phys_inputs_mod, only: l_mr_physics
 use mphys_inputs_mod,    only: l_progn_tnuc
+
+use timing_mod, only : start_timing, stop_timing, tik, LPROF
+
+
 implicit none
 ! Model Constants required
 
@@ -1325,7 +1329,13 @@ integer(kind=jpim), parameter :: zhook_in  = 0
 integer(kind=jpim), parameter :: zhook_out = 1
 real(kind=jprb)               :: zhook_handle
 
+integer(tik) :: tid_all_glue
+
 if (lhook) call dr_hook(ModuleName//':'//RoutineName,zhook_in,zhook_handle)
+
+if ( LPROF ) then
+  call start_timing( tid_all_glue, RoutineName // 'all_6a_rain' )
+end if
 
 !-----------------------------------------------------------------------
 ! Initialise output variables not initialised already
