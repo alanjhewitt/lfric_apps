@@ -210,13 +210,13 @@ integer :: k
 character (len=*), parameter ::  RoutineName = 'COMORPH_MAIN'
 
 integer(tik) :: tid_comporph_main_all
-integer(tik) :: comporph_main_one
-integer(tik) :: comporph_main_two
-integer(tik) :: comporph_main_three
-integer(tik) :: comporph_main_four
-integer(tik) :: comporph_main_five
-integer(tik) :: comporph_main_six
-integer(tik) :: comporph_main_seven
+integer(tik) :: tid_comporph_main_one
+integer(tik) :: tid_comporph_main_two
+integer(tik) :: tid_comporph_main_three
+integer(tik) :: tid_comporph_main_four
+integer(tik) :: tid_comporph_main_five
+integer(tik) :: tid_comporph_main_six
+integer(tik) :: tid_comporph_main_seven
 
 
 if ( LPROF ) then
@@ -349,7 +349,7 @@ if ( n_updraft_layers > 0 .or. n_dndraft_layers > 0 ) then
   !------------------------------------------------------------
 
   if ( LPROF ) then
-    call stop_timing( tid_comporph_main_three, RoutineName // 'comporph_main_three' )
+    call start_timing( tid_comporph_main_three, RoutineName // 'comporph_main_three' )
   end if
 
   ! If downdrafts are on,
