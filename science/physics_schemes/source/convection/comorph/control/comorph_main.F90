@@ -51,6 +51,8 @@ use conv_closure_ctl_mod, only: conv_closure_ctl
 use conv_incr_ctl_mod, only: conv_incr_ctl
 use calc_diag_conv_cloud_mod, only: zero_diag_conv_cloud
 
+use timing_mod, only : start_timing, stop_timing, tik, LPROF
+
 implicit none
 
 ! Max size the compression lists can possibly need
@@ -205,10 +207,29 @@ integer :: lb_p(3), ub_p(3)
 ! Loop counters
 integer :: k
 
+character (len=*), parameter ::  RoutineName = 'COMORPH_MAIN'
+
+integer(tik) :: tid_comporph_main_all
+integer(tik) :: comporph_main_one
+integer(tik) :: comporph_main_two
+integer(tik) :: comporph_main_three
+integer(tik) :: comporph_main_four
+integer(tik) :: comporph_main_five
+integer(tik) :: comporph_main_six
+integer(tik) :: comporph_main_seven
+
+
+if ( LPROF ) then
+   call start_timing( tid_comporph_main_all, RoutineName // 'all_comporph_main' )
+end if
 
 !--------------------------------------------------------------
 ! 1) Calculate initiation mass sources from each model-level
 !--------------------------------------------------------------
+
+if ( LPROF ) then
+   call start_timing( tid_comporph_main_one, RoutineName // 'comporph_main_one' )
+end if
 
 ! Call routine for initiation mass source calculation,
 ! for both updrafts and downdrafts
@@ -231,16 +252,22 @@ call conv_genesis_ctl( max_points, ij_first, ij_last,                          &
 ! Note: the _par_gen arrays get allocated inside
 ! conv_genesis_ctl.
 
+if ( LPROF ) then
+   call stop_timing( tid_comporph_main_one, RoutineName // 'comporph_main_one' )
+end if
 
 ! Only anything else to do on the current segment if at least
 ! one convective mass-source layer has been found there...
 if ( n_updraft_layers > 0 .or. n_dndraft_layers > 0 ) then
 
-
   !------------------------------------------------------------
   ! 2) Perform the updraft parcel ascent calculations
   !------------------------------------------------------------
 
+  if ( LPROF ) then
+    call start_timing( tid_comporph_main_two, RoutineName // 'comporph_main_two' )
+  end if
+   
   ! If updrafts are on,
   ! and at least one updraft mass-source layer has been found:
   if ( n_updraft_types > 0 .and. n_updraft_layers > 0 ) then
@@ -313,10 +340,17 @@ if ( n_updraft_layers > 0 .or. n_dndraft_layers > 0 ) then
     allocate( updraft_fields_2d(1,1,1,1) )
   end if
 
-
+  if ( LPROF ) then
+    call stop_timing( tid_comporph_main_two, RoutineName // 'comporph_main_two' )
+  end if
+  
   !------------------------------------------------------------
   ! 3) Perform the downdraft parcel descent calculations
   !------------------------------------------------------------
+
+  if ( LPROF ) then
+    call stop_timing( tid_comporph_main_three, RoutineName // 'comporph_main_three' )
+  end if
 
   ! If downdrafts are on,
   ! and at least one downdraft mass-source layer has been found:
@@ -390,12 +424,20 @@ if ( n_updraft_layers > 0 .or. n_dndraft_layers > 0 ) then
     allocate( dndraft_fields_2d(1,1,1,1) )
   end if
 
+  if ( LPROF ) then
+    call stop_timing( tid_comporph_main_three, RoutineName // 'comporph_main_three' )
+  end if
+  
 
   !------------------------------------------------------------
   ! 4) Find the compression list of points on each level
   !    where any type of convection is active...
   !------------------------------------------------------------
 
+  if ( LPROF ) then
+    call start_timing( tid_comporph_main_four, RoutineName // 'comporph_main_four' )
+  end if
+  
   allocate( cmpr_any (k_bot_conv:k_top_conv) )
   ! This routine allocates arrays on each level to store
   ! compression indices for points where any kind of
@@ -408,12 +450,19 @@ if ( n_updraft_layers > 0 .or. n_dndraft_layers > 0 ) then
                       dndraft_fallback_res_source,                             &
                       cmpr_any )
 
+  if ( LPROF ) then
+    call stop_timing( tid_comporph_main_four, RoutineName // 'comporph_main_four' )
+  end if
 
   !------------------------------------------------------------
   ! 5) Convective closure
   !    (rescales the fields in the res_source structures)
   !------------------------------------------------------------
 
+  if ( LPROF ) then
+    call start_timing( tid_comporph_main_five, RoutineName // 'comporph_main_five' )
+  end if
+  
   ! Currently the only closure available is a CFL-limiter
   if ( i_cfl_closure > i_cfl_closure_none ) then
     call conv_closure_ctl( n_updraft_layers, n_dndraft_layers,                 &
@@ -435,12 +484,19 @@ if ( n_updraft_layers > 0 .or. n_dndraft_layers > 0 ) then
                            dndraft_fallback_diags_super )
   end if
 
-
+  if ( LPROF ) then
+    call stop_timing( tid_comporph_main_five, RoutineName // 'comporph_main_five' )
+  end if
+ 
   !------------------------------------------------------------
   ! 6) Calculate the updated primary model fields after
   !    convection ("large-scale increment" calculation)
   !------------------------------------------------------------
 
+  if ( LPROF ) then
+    call start_timing( tid_comporph_main_six, RoutineName // 'comporph_main_six' )
+  end if
+ 
   ! Call routine to update the fields with increments due to:
   ! - entrainment and detrainment
   ! - non-mass-exchanging forces represented in the plume-model
@@ -458,12 +514,19 @@ if ( n_updraft_layers > 0 .or. n_dndraft_layers > 0 ) then
                       layer_mass, fields, cloudfracs,                          &
                       comorph_diags )
 
-
+  if ( LPROF ) then
+    call stop_timing( tid_comporph_main_six, RoutineName // 'comporph_main_six' )
+ end if
+  
   !------------------------------------------------------------
   ! 7) Compute means of draft diagnostics over types / layers
   !    and decompress into output arrays
   !------------------------------------------------------------
 
+  if ( LPROF ) then
+    call start_timing( tid_comporph_main_seven, RoutineName // 'comporph_main_seven' )
+  end if
+ 
   ! The calls to draft_diags_compute_means below also deallocate the
   ! compressed diagnostic arrays, so are called in reverse
   ! order compared to the conv_sweep_ctl calls which allocated
@@ -536,7 +599,10 @@ if ( n_updraft_layers > 0 .or. n_dndraft_layers > 0 ) then
   ! fall_back_par_gen arrays are all allocated together
   ! level-by-level.  Safest to deallocate them all together.
 
-
+  if ( LPROF ) then
+    call stop_timing( tid_comporph_main_seven, RoutineName // 'comporph_main_seven' )
+  end if
+  
 else  ! ( n_updraft_layers > 0 .OR. n_dndraft_layers > 0 )
 
 
@@ -560,6 +626,9 @@ end if  ! ( n_updraft_layers > 0 .OR. n_dndraft_layers > 0 )
 deallocate( dndraft_par_gen )
 deallocate( updraft_par_gen )
 
+if ( LPROF ) then
+   call stop_timing( tid_comporph_main_all, RoutineName // 'all_comporph_main' )
+end if
 
 return
 end subroutine comorph_main

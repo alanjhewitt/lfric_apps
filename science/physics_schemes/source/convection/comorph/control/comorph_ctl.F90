@@ -60,6 +60,8 @@ use interp_virt_temp_mod, only: interp_virt_temp
 use init_test_mod, only: init_test
 use comorph_main_mod, only: comorph_main
 
+use timing_mod, only : start_timing, stop_timing, tik, LPROF
+
 implicit none
 
 
@@ -195,6 +197,16 @@ character(len=name_length) :: where_string
 ! Loop counters
 integer :: i_seg, i_field, i_diag
 
+character (len=*), parameter ::  RoutineName = 'COMORPH_CTL'
+
+integer(tik) :: tid_comporph_ctl
+integer(tik) :: tid_comporph_main
+integer(tik) :: tid_copy_field_3d
+
+
+if ( LPROF ) then
+   call start_timing( tid_comporph_ctl, RoutineName // 'all_comporph_ctl' )
+end if
 
 !----------------------------------------------------------------
 ! 1) Initialisations
@@ -496,6 +508,10 @@ end do
 !$OMP DO SCHEDULE(DYNAMIC)
 do i_seg = 1, n_segments
 
+  if ( LPROF ) then
+    call start_timing( tid_comporph_main, RoutineName // 'comporph_main' )
+  end if
+
   ! Call main comorph routine; calls various other routines to diagnose
   ! initiation mass-sources, perform updraft and downdraft parcel sweeps,
   ! and update primary fields with convective increments
@@ -507,6 +523,10 @@ do i_seg = 1, n_segments
                      layer_mass, virt_temp_n, virt_temp_np1,                   &
                      virt_temp_half, l_init_poss, comorph_diags )
 
+  if ( LPROF ) then
+    call stop_timing( tid_comporph_main, RoutineName // 'comporph_main' )
+  end if
+  
 end do  ! i_seg = 1, n_segments
 !$OMP END DO NOWAIT
 !$OMP END PARALLEL
@@ -514,6 +534,11 @@ end do  ! i_seg = 1, n_segments
 
 ! Copy primary fields output from comorph if requested as diagnostics
 if ( comorph_diags % fields_out % n_diags > 0 ) then
+
+  if ( LPROF ) then
+    call start_timing( tid_copy_field_3d, RoutineName // 'copy_field_3d' )
+  end if
+   
   do i_diag = 1, comorph_diags % fields_out % n_diags
     i_field = comorph_diags % fields_out % list(i_diag)%pt % i_field
     lb_1 = lbound( fields_np1 % list(i_field)%pt )
@@ -524,6 +549,11 @@ if ( comorph_diags % fields_out % n_diags > 0 ) then
                         lb_2, ub_2, comorph_diags % fields_out                 &
                                     % list(i_diag)%pt % field_3d )
   end do
+
+  if ( LPROF ) then
+    call stop_timing( tid_copy_field_3d, RoutineName // 'copy_field_3d' )
+  end if
+ 
 end if
 
 
@@ -562,6 +592,9 @@ call cloudfracs_list_clear( cloudfracs )
 call fields_list_clear( fields_np1 )
 call fields_list_clear( fields_n )
 
+if ( LPROF ) then
+   call stop_timing( tid_comporph_ctl, RoutineName // 'all_comporph_ctl' )
+end if
 
 return
 end subroutine comorph_ctl
